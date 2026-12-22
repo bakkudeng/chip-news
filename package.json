@@ -1,0 +1,11 @@
+{
+  "name": "chip-news",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "check-feeds": "node check-feeds.js"
+  }
+}

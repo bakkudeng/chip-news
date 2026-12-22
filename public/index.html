@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>반도체 속보판</title>
+<meta name="description" content="국내외 반도체 기사를 1분마다 모아 보여주는 뉴스 페이지">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23ffc928'/><path d='M10 10h12v12H10z' fill='%2315181d'/></svg>">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3f5f7; --surface: #fff; --ink: #15181d; --muted: #59626e; --line: #d9dee4;
+  --lamp: #ffc928; --on-lamp: #15181d; --focus: #1c5fd4; --bad: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111418; --surface: #1a1e24; --ink: #eceff3; --muted: #a0a9b5; --line: #2e353e; --focus: #8ab4ff; --bad: #ff9a91; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+
+header { background: var(--lamp); color: var(--on-lamp); }
+header .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-block: 18px; }
+h1 { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; margin-right: auto; }
+.status { display: flex; align-items: center; gap: 12px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+header button { border: 1.5px solid var(--on-lamp); background: transparent; color: inherit; border-radius: 6px; padding: 6px 12px; min-height: 40px; font-weight: 600; font-size: .9rem; white-space: nowrap; }
+header button:hover, header button[aria-pressed=true] { background: var(--on-lamp); color: var(--lamp); }
+header button:disabled { opacity: .55; cursor: default; }
+header :focus-visible { outline-color: var(--on-lamp); }
+.track { height: 4px; background: #15181d26; }
+.track i { display: block; height: 100%; background: var(--on-lamp); transform-origin: left; transform: scaleX(0); }
+
+.tools { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+.tools .wrap { padding-block: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.row input { flex: 1 1 220px; min-width: 0; }
+.row input, .row select { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; min-height: 42px; max-width: 100%; }
+.row select { flex: 0 1 190px; min-width: 0; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px; margin: -4px; }
+.tabs button { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 5px 12px; min-height: 38px; font-size: .92rem; }
+.tabs button span { color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.tabs button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tabs button[aria-pressed=true] span { color: inherit; }
+
+.pill { position: fixed; z-index: 10; bottom: 24px; left: 50%; translate: -50% 0; border: 0; border-radius: 6px; background: var(--lamp); color: var(--on-lamp); font-weight: 700; padding: 12px 20px; box-shadow: 0 4px 18px #0005; white-space: nowrap; }
+.notice { margin: 16px 0 0; padding: 12px 16px; border: 1px solid var(--bad); border-radius: 6px; color: var(--bad); background: var(--surface); }
+
+main { padding-block: 8px 48px; min-height: 60vh; }
+ol { list-style: none; margin: 0; padding: 0; }
+li.day { font-weight: 700; padding: 22px 0 8px; border-bottom: 2px solid var(--ink); }
+article { display: grid; grid-template-columns: 76px 1fr auto; gap: 4px 16px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+time { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; padding-top: 3px; }
+article h2 { margin: 0; font-size: 1.1rem; font-weight: 650; line-height: 1.45; letter-spacing: -.01em; }
+article h2 a { color: inherit; text-decoration: none; }
+article h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+article.read h2 { font-weight: 400; color: var(--muted); }
+article p { margin: 4px 0 0; color: var(--muted); font-size: .94rem; max-width: 68ch; }
+.meta { margin-top: 6px; font-size: .86rem; color: var(--muted); }
+.new { display: inline-block; background: var(--lamp); color: var(--on-lamp); font-size: .72rem; font-weight: 800; border-radius: 3px; padding: 1px 6px; margin-right: 8px; vertical-align: 2px; line-height: 1.5; }
+.save { align-self: start; border: 0; background: transparent; width: 44px; height: 44px; margin: -8px -10px 0 0; border-radius: 6px; display: grid; place-items: center; }
+.save:hover { background: var(--line); }
+.save svg { width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 1.8; }
+.save[aria-pressed=true] svg { fill: var(--lamp); stroke: var(--ink); }
+.empty { padding: 56px 0; text-align: center; color: var(--muted); }
+.empty button { margin-top: 12px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 8px 16px; }
+details { margin-top: 32px; font-size: .9rem; color: var(--muted); }
+summary { cursor: pointer; padding: 8px 0; }
+details ul { margin: 4px 0; padding-left: 20px; }
+.bad { color: var(--bad); }
+
+@media (max-width: 600px) {
+  .wrap { padding-inline: 16px; }
+  h1 { flex-basis: 100%; }
+  .status { flex: 1; flex-wrap: wrap; gap: 8px; }
+  #clock { flex-basis: 100%; }
+  .status button { flex: 1; }
+  .row input { flex-basis: 100%; }
+  .row select { flex: 1 1 0; }
+  .tools { position: static; }
+  article { grid-template-columns: 1fr auto; }
+  article time { grid-column: 1 / -1; padding: 0; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>반도체 속보판</h1>
+    <div class="status">
+      <span id="clock">불러오는 중</span>
+      <button id="refresh" type="button">지금 확인</button>
+      <button id="alert" type="button" aria-pressed="false">알림 켜기</button>
+    </div>
+  </div>
+  <div class="track" aria-hidden="true"><i id="bar"></i></div>
+</header>
+
+<div class="tools">
+  <div class="wrap">
+    <div class="row">
+      <input id="q" type="search" placeholder="제목, 언론사 검색" aria-label="기사 검색">
+      <select id="source" aria-label="언론사"><option value="">모든 언론사</option></select>
+      <select id="view" aria-label="보기">
+        <option value="all">전체 기사</option>
+        <option value="unread">안 읽은 기사</option>
+        <option value="saved">북마크</option>
+        <option value="ko">국내 기사</option>
+        <option value="en">해외 기사</option>
+      </select>
+    </div>
+    <div class="tabs" id="topics" role="group" aria-label="주제"></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <p class="notice" id="notice" role="alert" hidden></p>
+  <ol id="list"></ol>
+  <div class="empty" id="empty">기사를 불러오고 있습니다.</div>
+  <details><summary id="srcsum">뉴스 소스 상태</summary><ul id="sources"></ul></details>
+</main>
+<button class="pill" id="pill" type="button" hidden></button>
+<div id="live" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
+
+<script>
+const INTERVAL = 60_000, NEW_FOR = 10 * 60_000;
+const TOPICS = { '': '반도체 전반', company: '주요 기업', tech: '기술·제품', market: '시장·정책' };
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('chip:' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('chip:' + k, JSON.stringify(v)); } catch {} },
+};
+
+let articles = [], waiting = null, topic = '', busy = false, nextAt = 0, updatedAt = 0, unseen = 0;
+let known = null;                       // 이미 본 적 있는 기사 id. 첫 로딩은 알리지 않습니다.
+const arrived = new Map();              // id → 새로 들어온 시각
+const read = new Set(store.get('read', []));
+const saved = new Map(store.get('saved', []).map((a) => [a.id, a]));
+let alerts = store.get('alerts', false);
+let audio;
+
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const hhmm = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const dayFmt = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
+const isNew = (a) => !read.has(a.id) && Date.now() - (arrived.get(a.id) ?? 0) < NEW_FOR;
+function ago(t) {
+  const m = Math.floor((Date.now() - t) / 60_000);
+  return m < 1 ? '방금' : m < 60 ? `${m}분 전` : hhmm.format(t);
+}
+
+function base() {
+  const q = $('q').value.trim().toLowerCase(), src = $('source').value, view = $('view').value;
+  const pool = view === 'saved' ? [...saved.values()].sort((a, b) => (b.time ?? 0) - (a.time ?? 0)) : articles;
+  return pool.filter((a) =>
+    (!src || a.source === src) &&
+    (view !== 'unread' || !read.has(a.id)) &&
+    (view !== 'ko' && view !== 'en' || a.lang === view) &&
+    (!q || q.split(/\s+/).every((w) => `${a.title} ${a.source} ${a.summary}`.toLowerCase().includes(w))));
+}
+
+function card(a) {
+  const node = el('article', { className: read.has(a.id) ? 'read' : '' });
+  node.dataset.id = a.id;
+  const t = el('time', { textContent: a.time ? ago(a.time) : '시각 미상' });
+  if (a.time) { t.dateTime = new Date(a.time).toISOString(); t.title = new Date(a.time).toLocaleString('ko-KR'); }
+  const link = el('a', { href: a.link, target: '_blank', rel: 'noopener noreferrer', textContent: a.title, lang: a.lang });
+  const h = el('h2', {}, link);
+  if (isNew(a)) h.prepend(el('span', { className: 'new', textContent: 'NEW' }));
+  const body = el('div', {}, h);
+  if (a.summary) body.append(el('p', { textContent: a.summary, lang: a.lang }));
+  body.append(el('div', { className: 'meta', textContent: [a.source, ...a.topics.map((k) => TOPICS[k])].join(' · ') }));
+  const on = saved.has(a.id);
+  const save = el('button', { type: 'button', className: 'save', title: on ? '북마크 해제' : '북마크' });
+  save.setAttribute('aria-label', `북마크: ${a.title}`);
+  save.setAttribute('aria-pressed', on);
+  save.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
+  node.append(t, body, save);
+  return node;
+}
+
+function render() {
+  const pool = base(), shown = pool.filter((a) => !topic || a.topics.includes(topic));
+  const focus = document.activeElement?.closest?.('article');
+  const keep = focus && { id: focus.dataset.id, btn: document.activeElement.matches('.save') };
+
+  for (const b of $('topics').children) {
+    const k = b.dataset.topic;
+    b.setAttribute('aria-pressed', k === topic);
+    b.lastChild.textContent = k ? pool.filter((a) => a.topics.includes(k)).length : pool.length;
+  }
+  let day = '';
+  const nodes = [];
+  for (const a of shown) {
+    const d = a.time ? dayFmt.format(a.time) : '시각 미상';
+    if (d !== day) nodes.push(el('li', { className: 'day', textContent: day = d }));
+    nodes.push(el('li', {}, card(a)));
+  }
+  $('list').replaceChildren(...nodes);
+  if (keep) document.querySelector(`article[data-id="${keep.id}"] ${keep.btn ? '.save' : 'a'}`)?.focus({ preventScroll: true });
+
+  $('empty').hidden = shown.length > 0;
+  if (!shown.length && updatedAt) {
+    const filtered = topic || $('q').value || $('source').value || $('view').value !== 'all';
+    $('empty').replaceChildren($('view').value === 'saved' && !saved.size ? '북마크한 기사가 없습니다. 기사 오른쪽의 책갈피를 눌러 저장하세요.' : '조건에 맞는 기사가 없습니다.');
+    if (filtered) $('empty').append(el('br'), el('button', { type: 'button', textContent: '필터 초기화', onclick: reset }));
+  }
+}
+
+function reset() { $('q').value = $('source').value = topic = ''; $('view').value = 'all'; render(); }
+
+function fillSources() {
+  const cur = $('source').value;
+  const names = [...new Set([...articles, ...saved.values()].map((a) => a.source))].sort((a, b) => a.localeCompare(b, 'ko'));
+  if (cur && !names.includes(cur)) names.push(cur);
+  $('source').replaceChildren(new Option('모든 언론사', ''), ...names.map((n) => new Option(n, n)));
+  $('source').value = cur;
+}
+
+function apply(list) { articles = list; waiting = null; $('pill').hidden = true; fillSources(); render(); }
+
+function announce(fresh) {
+  const msg = `새 기사 ${fresh.length}건`;
+  $('live').textContent = msg;
+  if (document.hidden) { unseen += fresh.length; document.title = `(${unseen}) 반도체 속보판`; }
+  if (!alerts) return;
+  beep();
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    try {
+      const n = new Notification(msg, { body: fresh.slice(0, 3).map((a) => a.title).join('\n'), tag: 'chip-news' });
+      n.onclick = () => { window.focus(); n.close(); };
+    } catch {} // 안드로이드 크롬은 이 방식의 알림을 지원하지 않아 소리만 냅니다.
+  }
+}
+
+function beep() {
+  if (!audio || audio.state !== 'running') return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.frequency.setValueAtTime(660, t); o.frequency.setValueAtTime(880, t + .12);
+  g.gain.setValueAtTime(.08, t); g.gain.exponentialRampToValueAtTime(.001, t + .35);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .35);
+}
+
+async function update() {
+  if (busy) return;
+  busy = true; $('refresh').disabled = true;
+  try {
+    const res = await fetch('/api/news', { signal: AbortSignal.timeout(20_000), cache: 'no-store' });
+    const data = await res.json().catch(() => null);
+    if (data?.sources) showSources(data.sources);
+    if (!res.ok || !data?.articles) throw new Error('bad response');
+    updatedAt = data.updatedAt;
+    $('notice').hidden = true;
+
+    const fresh = known ? data.articles.filter((a) => !known.has(a.id)) : [];
+    known ??= new Set();
+    data.articles.forEach((a) => known.add(a.id));
+    fresh.forEach((a) => arrived.set(a.id, Date.now()));
+    // 아래쪽을 읽는 중이면 화면을 밀지 않고 버튼으로 알려 줍니다.
+    const pendingNew = data.articles.filter((a) => arrived.has(a.id) && !articles.some((b) => b.id === a.id)).length;
+    if (articles.length && scrollY > 200 && pendingNew) {
+      waiting = data.articles;
+      $('pill').textContent = `새 기사 ${pendingNew}건 보기`; $('pill').hidden = false;
+    } else apply(data.articles);
+    if (fresh.length) announce(fresh);
+  } catch {
+    $('notice').textContent = articles.length
+      ? '새 기사를 가져오지 못했습니다. 아래는 이전에 받은 목록이며, 1분 안에 다시 시도합니다.'
+      : '기사를 가져오지 못했습니다. 인터넷 연결을 확인해 주세요. 1분 안에 다시 시도합니다.';
+    $('notice').hidden = false;
+    if (!articles.length) $('empty').textContent = '아직 표시할 기사가 없습니다.';
+  } finally {
+    busy = false; $('refresh').disabled = false; nextAt = Date.now() + INTERVAL; tick();
+  }
+}
+
+function showSources(list) {
+  const bad = list.filter((s) => !s.ok).length;
+  $('srcsum').textContent = `뉴스 소스 상태: ${list.length}곳 중 ${list.length - bad}곳 정상`;
+  $('sources').replaceChildren(...list.map((s) => el('li', { className: s.ok ? '' : 'bad', textContent: `${s.name}: ${s.ok ? `${s.count}건` : `연결 실패 (${s.error})`}` })));
+}
+
+function tick() {
+  if (busy) { $('clock').textContent = '확인하는 중'; return; }
+  const left = Math.max(0, nextAt - Date.now());
+  $('bar').style.transform = `scaleX(${1 - left / INTERVAL})`;
+  $('clock').textContent = `${updatedAt ? hhmm.format(updatedAt) + ' 갱신, ' : ''}${Math.ceil(left / 1000)}초 뒤 확인`;
+  if (!left) update();
+}
+
+function showAlerts() { $('alert').setAttribute('aria-pressed', alerts); $('alert').textContent = alerts ? '알림 켜짐' : '알림 켜기'; }
+function wakeAudio() { audio ??= new (window.AudioContext || window.webkitAudioContext)(); return audio.resume(); }
+
+for (const [k, label] of Object.entries(TOPICS)) {
+  const b = el('button', { type: 'button' }, label, el('span', { textContent: '0' }));
+  b.dataset.topic = k; b.onclick = () => { topic = k; render(); };
+  $('topics').append(b);
+}
+$('refresh').onclick = update;
+$('pill').onclick = () => { if (waiting) apply(waiting); scrollTo({ top: 0 }); };
+$('q').oninput = $('source').onchange = $('view').onchange = render;
+$('alert').onclick = async () => {
+  alerts = !alerts; store.set('alerts', alerts); showAlerts();
+  if (!alerts) return;
+  wakeAudio().then(beep).catch(() => {});
+  if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+};
+// 자동 재생 제한 때문에, 저장된 알림 설정의 소리는 첫 클릭 뒤부터 납니다.
+addEventListener('pointerdown', () => { if (alerts) wakeAudio().catch(() => {}); }, { once: true });
+
+function markRead(e) {
+  const a = e.target.closest('h2 a'); if (!a || (e.type === 'auxclick' && e.button !== 1)) return;
+  const node = a.closest('article');
+  read.add(node.dataset.id); store.set('read', [...read].slice(-3000));
+  node.classList.add('read'); node.querySelector('.new')?.remove();
+}
+$('list').addEventListener('click', (e) => {
+  markRead(e);
+  const b = e.target.closest('.save'); if (!b) return;
+  const id = b.closest('article').dataset.id;
+  if (!saved.delete(id)) saved.set(id, articles.find((a) => a.id === id));
+  store.set('saved', [...saved.values()]); render();
+});
+$('list').addEventListener('auxclick', markRead);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  unseen = 0; document.title = '반도체 속보판'; tick();
+});
+
+showAlerts(); render(); update();
+setInterval(tick, 1000);
+setInterval(() => { if (!waiting) render(); }, INTERVAL);
+</script>
+</body>
+</html>
