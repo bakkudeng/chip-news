@@ -65,6 +65,16 @@ article p { margin: 4px 0 0; color: var(--muted); font-size: .94rem; max-width: 
 .save:hover { background: var(--line); }
 .save svg { width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 1.8; }
 .save[aria-pressed=true] svg { fill: var(--lamp); stroke: var(--ink); }
+.more { margin-top: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 4px 12px; min-height: 36px; font-size: .88rem; text-align: left; }
+.more:hover { border-color: var(--muted); }
+.related { margin-top: 8px; border-left: 3px solid var(--lamp); padding-left: 14px; }
+.related li { display: flex; gap: 8px; align-items: start; padding: 8px 0; }
+.related li > div { flex: 1; min-width: 0; }
+.related a { color: inherit; text-decoration: none; }
+.related a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.related .read a { color: var(--muted); }
+.related .meta { margin-top: 0; }
+.related .save { margin: -6px 0 0; }
 .empty { padding: 56px 0; text-align: center; color: var(--muted); }
 .empty button { margin-top: 12px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 8px 16px; }
 details { margin-top: 32px; font-size: .9rem; color: var(--muted); }
@@ -138,6 +148,7 @@ let articles = [], waiting = null, topic = '', busy = false, nextAt = 0, updated
 let known = null;                       // 이미 본 적 있는 기사 id. 첫 로딩은 알리지 않습니다.
 const arrived = new Map();              // id → 새로 들어온 시각
 const read = new Set(store.get('read', []));
+const open = new Set();                 // 펼친 묶음에 속한 기사 id
 const saved = new Map(store.get('saved', []).map((a) => [a.id, a]));
 let alerts = store.get('alerts', false);
 let audio;
@@ -151,17 +162,48 @@ function ago(t) {
   return m < 1 ? '방금' : m < 60 ? `${m}분 전` : hhmm.format(t);
 }
 
+// 같은 소식을 다룬 기사를 한 줄로 모읍니다. 최신 기사가 대표가 됩니다.
+function bundle(list) {
+  if ($('view').value === 'saved') return list.map((a) => [a]);
+  const m = new Map();
+  for (const a of list) { const k = a.group ?? a.id; m.has(k) ? m.get(k).push(a) : m.set(k, [a]); }
+  return [...m.values()];
+}
+
 function base() {
   const q = $('q').value.trim().toLowerCase(), src = $('source').value, view = $('view').value;
   const pool = view === 'saved' ? [...saved.values()].sort((a, b) => (b.time ?? 0) - (a.time ?? 0)) : articles;
+  // 묶음 중 하나라도 읽었으면 그 소식은 읽은 것으로 봅니다.
+  const done = view === 'unread' ? new Set(pool.filter((a) => read.has(a.id)).map((a) => a.group)) : null;
   return pool.filter((a) =>
     (!src || a.source === src) &&
-    (view !== 'unread' || !read.has(a.id)) &&
+    (!done || !done.has(a.group)) &&
     (view !== 'ko' && view !== 'en' || a.lang === view) &&
     (!q || q.split(/\s+/).every((w) => `${a.title} ${a.source} ${a.summary}`.toLowerCase().includes(w))));
 }
 
-function card(a) {
+function saveButton(a) {
+  const on = saved.has(a.id);
+  const save = el('button', { type: 'button', className: 'save', title: on ? '북마크 해제' : '북마크' });
+  save.setAttribute('aria-label', `북마크: ${a.title}`);
+  save.setAttribute('aria-pressed', on);
+  save.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
+  return save;
+}
+
+function related(rest) {
+  return el('ol', { className: 'related' }, ...rest.map((a) => {
+    const li = el('li', { className: read.has(a.id) ? 'read' : '' },
+      el('div', {},
+        el('a', { href: a.link, target: '_blank', rel: 'noopener noreferrer', textContent: a.title, lang: a.lang }),
+        el('div', { className: 'meta', textContent: [a.source, a.time && ago(a.time)].filter(Boolean).join(' · ') })),
+      saveButton(a));
+    li.dataset.id = a.id;
+    return li;
+  }));
+}
+
+function card([a, ...rest]) {
   const node = el('article', { className: read.has(a.id) ? 'read' : '' });
   node.dataset.id = a.id;
   const t = el('time', { textContent: a.time ? ago(a.time) : '시각 미상' });
@@ -172,34 +214,40 @@ function card(a) {
   const body = el('div', {}, h);
   if (a.summary) body.append(el('p', { textContent: a.summary, lang: a.lang }));
   body.append(el('div', { className: 'meta', textContent: [a.source, ...a.topics.map((k) => TOPICS[k])].join(' · ') }));
-  const on = saved.has(a.id);
-  const save = el('button', { type: 'button', className: 'save', title: on ? '북마크 해제' : '북마크' });
-  save.setAttribute('aria-label', `북마크: ${a.title}`);
-  save.setAttribute('aria-pressed', on);
-  save.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
-  node.append(t, body, save);
+  if (rest.length) {
+    const ids = [a, ...rest].map((x) => x.id), isOpen = ids.some((id) => open.has(id));
+    const more = el('button', { type: 'button', className: 'more', textContent: isOpen ? '관련 기사 접기' : `관련 기사 ${rest.length}건 더 보기` });
+    more.setAttribute('aria-expanded', isOpen);
+    more.onclick = () => { ids.forEach((id) => isOpen ? open.delete(id) : open.add(id)); render(); };
+    body.append(more);
+    if (isOpen) body.append(related(rest));
+  }
+  node.append(t, body, saveButton(a));
   return node;
 }
 
 function render() {
-  const pool = base(), shown = pool.filter((a) => !topic || a.topics.includes(topic));
-  const focus = document.activeElement?.closest?.('article');
-  const keep = focus && { id: focus.dataset.id, btn: document.activeElement.matches('.save') };
+  const pool = base(), groups = bundle(pool);
+  // 묶음 중 한 기사라도 주제에 맞으면 묶음 전체를 보여 줍니다.
+  const inTopic = (g, k) => g.some((a) => a.topics.includes(k));
+  const shown = groups.filter((g) => !topic || inTopic(g, topic));
+  const active = document.activeElement, focus = active?.closest?.('[data-id]');
+  const keep = focus && { id: focus.dataset.id, sel: active.matches('.save') ? '.save' : active.matches('.more') ? '.more' : 'a' };
 
   for (const b of $('topics').children) {
     const k = b.dataset.topic;
     b.setAttribute('aria-pressed', k === topic);
-    b.lastChild.textContent = k ? pool.filter((a) => a.topics.includes(k)).length : pool.length;
+    b.lastChild.textContent = k ? groups.filter((g) => inTopic(g, k)).length : groups.length;
   }
   let day = '';
   const nodes = [];
-  for (const a of shown) {
-    const d = a.time ? dayFmt.format(a.time) : '시각 미상';
+  for (const g of shown) {
+    const a = g[0], d = a.time ? dayFmt.format(a.time) : '시각 미상';
     if (d !== day) nodes.push(el('li', { className: 'day', textContent: day = d }));
-    nodes.push(el('li', {}, card(a)));
+    nodes.push(el('li', {}, card(g)));
   }
   $('list').replaceChildren(...nodes);
-  if (keep) document.querySelector(`article[data-id="${keep.id}"] ${keep.btn ? '.save' : 'a'}`)?.focus({ preventScroll: true });
+  if (keep) document.querySelector(`[data-id="${keep.id}"] ${keep.sel}`)?.focus({ preventScroll: true });
 
   $('empty').hidden = shown.length > 0;
   if (!shown.length && updatedAt) {
@@ -222,7 +270,7 @@ function fillSources() {
 function apply(list) { articles = list; waiting = null; $('pill').hidden = true; fillSources(); render(); }
 
 function announce(fresh) {
-  const msg = `새 기사 ${fresh.length}건`;
+  const msg = `새 소식 ${fresh.length}건`;
   $('live').textContent = msg;
   if (document.hidden) { unseen += fresh.length; document.title = `(${unseen}) 반도체 속보판`; }
   if (!alerts) return;
@@ -255,6 +303,9 @@ async function update() {
     $('notice').hidden = true;
 
     const fresh = known ? data.articles.filter((a) => !known.has(a.id)) : [];
+    // 이미 본 소식의 후속·중복 기사는 목록에는 넣되 따로 알리지 않습니다.
+    const oldNews = new Set(data.articles.filter((a) => known?.has(a.id)).map((a) => a.group));
+    const stories = [...new Map(fresh.filter((a) => !oldNews.has(a.group)).map((a) => [a.group, a])).values()];
     known ??= new Set();
     data.articles.forEach((a) => known.add(a.id));
     fresh.forEach((a) => arrived.set(a.id, Date.now()));
@@ -264,7 +315,7 @@ async function update() {
       waiting = data.articles;
       $('pill').textContent = `새 기사 ${pendingNew}건 보기`; $('pill').hidden = false;
     } else apply(data.articles);
-    if (fresh.length) announce(fresh);
+    if (stories.length) announce(stories);
   } catch {
     $('notice').textContent = articles.length
       ? '새 기사를 가져오지 못했습니다. 아래는 이전에 받은 목록이며, 1분 안에 다시 시도합니다.'
@@ -311,15 +362,15 @@ $('alert').onclick = async () => {
 addEventListener('pointerdown', () => { if (alerts) wakeAudio().catch(() => {}); }, { once: true });
 
 function markRead(e) {
-  const a = e.target.closest('h2 a'); if (!a || (e.type === 'auxclick' && e.button !== 1)) return;
-  const node = a.closest('article');
+  const a = e.target.closest('h2 a, .related a'); if (!a || (e.type === 'auxclick' && e.button !== 1)) return;
+  const node = a.closest('[data-id]');
   read.add(node.dataset.id); store.set('read', [...read].slice(-3000));
-  node.classList.add('read'); node.querySelector('.new')?.remove();
+  node.classList.add('read'); if (node.matches('article')) node.querySelector('.new')?.remove();
 }
 $('list').addEventListener('click', (e) => {
   markRead(e);
   const b = e.target.closest('.save'); if (!b) return;
-  const id = b.closest('article').dataset.id;
+  const id = b.closest('[data-id]').dataset.id;
   if (!saved.delete(id)) saved.set(id, articles.find((a) => a.id === id));
   store.set('saved', [...saved.values()]); render();
 });
