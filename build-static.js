@@ -10,8 +10,14 @@ if (!data.articles.length) {
 }
 
 const page = await readFile(new URL('./public/index.html', import.meta.url), 'utf8');
-const html = page.replace("const API = '/api/news';", "const API = './news.json';");
-if (html === page) throw new Error('index.html에서 API 주소를 찾지 못했습니다.');
+let html = page;
+for (const [from, to] of [
+  ["const API = '/api/news';", "const API = './news.json';"],
+  ["const EVERY = '1분마다 갱신';", "const EVERY = '약 5분마다 갱신';"],
+]) {
+  if (!html.includes(from)) throw new Error(`index.html에서 찾지 못했습니다: ${from}`);
+  html = html.replace(from, to);
+}
 
 const dist = new URL('./dist/', import.meta.url);
 await mkdir(dist, { recursive: true });

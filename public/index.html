@@ -31,8 +31,6 @@ header button { border: 1.5px solid var(--on-lamp); background: transparent; col
 header button:hover, header button[aria-pressed=true] { background: var(--on-lamp); color: var(--lamp); }
 header button:disabled { opacity: .55; cursor: default; }
 header :focus-visible { outline-color: var(--on-lamp); }
-.track { height: 4px; background: #15181d26; }
-.track i { display: block; height: 100%; background: var(--on-lamp); transform-origin: left; transform: scaleX(0); }
 
 .tools { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
 .tools .wrap { padding-block: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -106,7 +104,6 @@ details ul { margin: 4px 0; padding-left: 20px; }
       <button id="alert" type="button" aria-pressed="false">알림 켜기</button>
     </div>
   </div>
-  <div class="track" aria-hidden="true"><i id="bar"></i></div>
 </header>
 
 <div class="tools">
@@ -137,6 +134,7 @@ details ul { margin: 4px 0; padding-left: 20px; }
 
 <script>
 const API = '/api/news';                // GitHub Pages용으로 만들 때는 build-static.js가 바꿉니다.
+const EVERY = '1분마다 갱신';
 const STALE = 60 * 60_000;
 const INTERVAL = 60_000, NEW_FOR = 10 * 60_000;
 const TOPICS = { '': '반도체 전반', company: '주요 기업', tech: '기술·제품', market: '시장·정책' };
@@ -339,10 +337,8 @@ function showSources(list) {
 
 function tick() {
   if (busy) { $('clock').textContent = '확인하는 중'; return; }
-  const left = Math.max(0, nextAt - Date.now());
-  $('bar').style.transform = `scaleX(${1 - left / INTERVAL})`;
-  $('clock').textContent = `${updatedAt ? hhmm.format(updatedAt) + ' 수집, ' : ''}${Math.ceil(left / 1000)}초 뒤 확인`;
-  if (!left) update();
+  $('clock').textContent = (updatedAt ? hhmm.format(updatedAt) + ' 수집 · ' : '') + EVERY;
+  if (Date.now() >= nextAt) update();
 }
 
 function showAlerts() { $('alert').setAttribute('aria-pressed', alerts); $('alert').textContent = alerts ? '알림 켜짐' : '알림 켜기'; }
