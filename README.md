@@ -20,6 +20,11 @@ npm test
 2. 질문에는 기본값으로 답합니다. 빌드 설정은 필요 없습니다.
 3. 확인 후 `npx vercel --prod`로 정식 배포합니다.
 
+## 인터넷에 배포 (GitHub Pages)
+
+저장소의 Settings > Pages에서 Source를 **GitHub Actions**로 바꾸면 `.github/workflows/pages.yml`이 약 5분마다 기사를 모아 게시합니다. GitHub 사정에 따라 더 늦어질 수 있습니다.
+공개 저장소에 60일 동안 활동이 없으면 GitHub가 예약 실행을 끕니다. Actions 탭에서 다시 켤 수 있습니다.
+
 ## 구조
 
 - `public/index.html`: 화면

@@ -136,6 +136,8 @@ details ul { margin: 4px 0; padding-left: 20px; }
 <div id="live" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
 
 <script>
+const API = '/api/news';                // GitHub Pages용으로 만들 때는 build-static.js가 바꿉니다.
+const STALE = 60 * 60_000;
 const INTERVAL = 60_000, NEW_FOR = 10 * 60_000;
 const TOPICS = { '': '반도체 전반', company: '주요 기업', tech: '기술·제품', market: '시장·정책' };
 const $ = (id) => document.getElementById(id);
@@ -295,12 +297,14 @@ async function update() {
   if (busy) return;
   busy = true; $('refresh').disabled = true;
   try {
-    const res = await fetch('/api/news', { signal: AbortSignal.timeout(20_000), cache: 'no-store' });
+    const res = await fetch(`${API}?t=${Math.floor(Date.now() / INTERVAL)}`, { signal: AbortSignal.timeout(20_000), cache: 'no-store' });
     const data = await res.json().catch(() => null);
     if (data?.sources) showSources(data.sources);
     if (!res.ok || !data?.articles) throw new Error('bad response');
     updatedAt = data.updatedAt;
-    $('notice').hidden = true;
+    const old = Date.now() - updatedAt > STALE;
+    if (old) $('notice').textContent = `기사 수집이 ${Math.floor((Date.now() - updatedAt) / 3_600_000)}시간 넘게 멈춰 있습니다. 아래는 마지막으로 받은 목록입니다.`;
+    $('notice').hidden = !old;
 
     const fresh = known ? data.articles.filter((a) => !known.has(a.id)) : [];
     // 이미 본 소식의 후속·중복 기사는 목록에는 넣되 따로 알리지 않습니다.
@@ -337,7 +341,7 @@ function tick() {
   if (busy) { $('clock').textContent = '확인하는 중'; return; }
   const left = Math.max(0, nextAt - Date.now());
   $('bar').style.transform = `scaleX(${1 - left / INTERVAL})`;
-  $('clock').textContent = `${updatedAt ? hhmm.format(updatedAt) + ' 갱신, ' : ''}${Math.ceil(left / 1000)}초 뒤 확인`;
+  $('clock').textContent = `${updatedAt ? hhmm.format(updatedAt) + ' 수집, ' : ''}${Math.ceil(left / 1000)}초 뒤 확인`;
   if (!left) update();
 }
 
